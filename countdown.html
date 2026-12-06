@@ -31,13 +31,8 @@
     }
 
     @keyframes background-pulse {
-      0%, 100% {
-        filter: brightness(1);
-      }
-
-      50% {
-        filter: brightness(.72);
-      }
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(.72); }
     }
 
     #snow {
@@ -88,7 +83,6 @@
       line-height: 1;
       font-weight: 900;
       font-variant-numeric: tabular-nums;
-      font-feature-settings: "tnum";
     }
 
     .unit {
@@ -100,12 +94,9 @@
     .number {
       display: block;
       width: 100%;
-      font-family: inherit;
       font-size: 1em;
       line-height: 1;
       font-weight: 900;
-      font-variant-numeric: tabular-nums;
-      font-feature-settings: "tnum";
       letter-spacing: -.04em;
       text-align: center;
       white-space: nowrap;
@@ -114,29 +105,22 @@
     .separator {
       flex: 0 0 auto;
       display: block;
-      font-family: inherit;
       font-size: 1em;
       line-height: 1;
       font-weight: 900;
-      text-align: center;
     }
 
     .label {
       margin-top: 10px;
       color: rgba(255, 255, 255, .3);
-      font-family: inherit;
       font-size: .75rem;
       line-height: 1.4;
       font-weight: 400;
-      text-align: center;
       white-space: nowrap;
     }
 
     .timer.no-days-mode #days-unit,
-    .timer.no-days-mode #days-separator {
-      display: none;
-    }
-
+    .timer.no-days-mode #days-separator,
     .timer.clock-mode #days-unit,
     .timer.clock-mode #days-separator,
     .timer.clock-mode #seconds-unit,
@@ -176,8 +160,8 @@
       border: 1px solid rgba(255, 255, 255, .18);
       border-radius: 8px;
       background: rgba(255, 255, 255, .06);
-      color: rgba(255, 255, 255, .55);
-      font-family: inherit;
+      color: rgba(255, 255, 255, .65);
+      font: inherit;
       font-size: .8rem;
       cursor: pointer;
     }
@@ -221,7 +205,7 @@
 
   <main>
     <section class="hero">
-      <div id="countdown">
+      <div>
         <h1 id="title">До нового года осталось</h1>
 
         <div class="timer" id="timer" role="timer" aria-live="off">
@@ -261,7 +245,7 @@
     </p>
 
     <div class="buttons">
-      <button class="test-button" id="countdown-test" type="button">
+      <button class="test-button" id="countdown-test" type="button" hidden>
         Тест: перемотать на 00:02:30
       </button>
 
@@ -278,91 +262,157 @@
     </div>
   </main>
 
-  <audio id="ring" src="files/ringing.mp3" preload="auto"></audio>
+  <audio id="tick-fallback" src="files/tick.flac" preload="auto"></audio>
+  <audio id="ring-fallback" src="files/ringing.mp3" preload="auto"></audio>
   <audio id="test-sound" src="files/test.mp3" preload="auto"></audio>
 
   <script>
     const $ = (id) => document.getElementById(id);
 
-    const ringAudio = $("ring");
-    const testAudio = $("test-sound");
     const timer = $("timer");
+    const tickFallback = $("tick-fallback");
+    const ringFallback = $("ring-fallback");
+    const testAudio = $("test-sound");
 
-    // Звук тика декодируется заранее, чтобы уменьшить задержку воспроизведения.
-    let audioContext;
+    // Добавьте ?test=1 к адресу страницы, чтобы показать кнопку тестового отсчёта.
+    const showCountdownTest =
+      new URLSearchParams(window.location.search).get("test") === "1";
+
+    const countdownTestButton = $("countdown-test");
+    countdownTestButton.hidden = !showCountdownTest;
+
+    let audioContext = null;
     let tickBuffer = null;
-    let tickLoadPromise = null;
+    let ringBuffer = null;
+    let audioReady = false;
 
     function getAudioContext() {
       const AudioContextClass =
         window.AudioContext || window.webkitAudioContext;
 
       if (!AudioContextClass) return null;
-
       audioContext ??= new AudioContextClass();
       return audioContext;
     }
 
-    function prepareTick() {
-      if (tickBuffer) return Promise.resolve(tickBuffer);
-      if (tickLoadPromise) return tickLoadPromise;
+    async function loadSound(url) {
+      const context = getAudioContext();
+      if (!context) return null;
 
-      tickLoadPromise = (async () => {
-        try {
-          const context = getAudioContext();
-          if (!context) return null;
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Не удалось загрузить ${url}: ${response.status}`);
+      }
 
-          const response = await fetch("files/tick.flac");
-          if (!response.ok) {
-            throw new Error(`Ошибка загрузки tick.flac: ${response.status}`);
-          }
-
-          tickBuffer = await context.decodeAudioData(
-            await response.arrayBuffer()
-          );
-
-          return tickBuffer;
-        } catch (error) {
-          console.warn("Не удалось подготовить звук тика:", error);
-          return null;
-        }
-      })();
-
-      return tickLoadPromise;
+      return context.decodeAudioData(await response.arrayBuffer());
     }
 
-    function playTick() {
+    async function prepareSounds() {
+      try {
+        [tickBuffer, ringBuffer] = await Promise.all([
+          loadSound("files/tick.flac"),
+          loadSound("files/ringing.mp3")
+        ]);
+        audioReady = true;
+      } catch (error) {
+        // Используем заранее созданные <audio> элементы как запасной вариант.
+        console.warn("Не удалось декодировать звук через Web Audio API:", error);
+      }
+    }
+
+    async function unlockAudio() {
+      const context = getAudioContext();
+      if (context && context.state === "suspended") {
+        await context.resume().catch(() => {});
+      }
+    }
+
+    function playBuffer(buffer, fallbackAudio) {
       const context = getAudioContext();
 
-      if (context && tickBuffer) {
-        if (context.state === "suspended") {
-          context.resume().catch(() => {});
-        }
-
+      if (audioReady && context && buffer && context.state === "running") {
         const source = context.createBufferSource();
-        source.buffer = tickBuffer;
+        source.buffer = buffer;
         source.connect(context.destination);
         source.start();
         return;
       }
 
-      // Запасной способ, если Web Audio API или декодирование недоступны.
-      const fallbackTick = new Audio("files/tick.flac");
-      fallbackTick.preload = "auto";
-      fallbackTick.play().catch(() => {});
+      // Переиспользуем один и тот же элемент, а не создаём новый на каждый тик.
+      fallbackAudio.pause();
+      fallbackAudio.currentTime = 0;
+      fallbackAudio.play().catch(() => {});
+    }
+
+    function playTick() {
+      playBuffer(tickBuffer, tickFallback);
+    }
+
+    function playRing() {
+      playBuffer(ringBuffer, ringFallback);
     }
 
     function playFromStart(audio) {
       audio.pause();
       audio.currentTime = 0;
-
-      return audio.play().catch(() => {
-        // Браузер может блокировать звук до взаимодействия со страницей.
-      });
+      return audio.play().catch(() => {});
     }
 
-    // Местное время устройства: 1 января 2027 года, 00:00.
-    let target = new Date(2027, 0, 1, 0, 0, 0, 0);
+    // Первое действие пользователя пытается разблокировать звук на мобильных браузерах.
+    document.addEventListener("pointerdown", unlockAudio, { once: true });
+    document.addEventListener("keydown", unlockAudio, { once: true });
+
+    // Перевод местного времени в нужной зоне в точный момент UTC.
+    // Так учитываются правила часового пояса, заданные в браузере.
+    function zonedDateTimeToDate(year, month, day, hour, minute, second, timeZone) {
+      const desiredUtc = Date.UTC(
+        year,
+        month - 1,
+        day,
+        hour,
+        minute,
+        second
+      );
+
+      let timestamp = desiredUtc;
+
+      for (let i = 0; i < 3; i++) {
+        const parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hourCycle: "h23"
+        }).formatToParts(new Date(timestamp));
+
+        const values = Object.fromEntries(
+          parts
+            .filter((part) => part.type !== "literal")
+            .map((part) => [part.type, Number(part.value)])
+        );
+
+        const representedAsUtc = Date.UTC(
+          values.year,
+          values.month - 1,
+          values.day,
+          values.hour,
+          values.minute,
+          values.second
+        );
+
+        timestamp += desiredUtc - representedAsUtc;
+      }
+
+      return new Date(timestamp);
+    }
+
+    const target = zonedDateTimeToDate(
+      2027, 1, 1, 0, 0, 0, "Europe/Moscow"
+    );
+
     let lastTickSecond = null;
     let rang = false;
 
@@ -370,7 +420,7 @@
       const n = Math.abs(value) % 100;
       const last = n % 10;
 
-      if (n > 10 && n < 20) return forms[2];
+      if (n >= 11 && n <= 14) return forms[2];
       if (last > 1 && last < 5) return forms[1];
       if (last === 1) return forms[0];
       return forms[2];
@@ -409,7 +459,7 @@
         timer.classList.remove("no-days-mode");
         timer.classList.add("clock-mode");
         updateMoscowClock();
-        playFromStart(ringAudio);
+        playRing();
         return;
       }
 
@@ -432,11 +482,7 @@
       $("seconds-label").textContent =
         plural(seconds, ["секунда", "секунды", "секунд"]);
 
-      if (totalSeconds <= 86400) {
-        timer.classList.add("no-days-mode");
-      } else {
-        timer.classList.remove("no-days-mode");
-      }
+      timer.classList.toggle("no-days-mode", totalSeconds <= 86400);
 
       if (
         totalSeconds > 0 &&
@@ -448,35 +494,86 @@
       }
     }
 
-    $("countdown-test").addEventListener("click", () => {
-      target = new Date(Date.now() + 150_000);
-      lastTickSecond = null;
-      rang = false;
+    countdownTestButton.addEventListener("click", async () => {
+      await unlockAudio();
 
+      // Тестовый отсчёт на 2 минуты 30 секунд от текущего момента.
+      const testTarget = Date.now() + 150_000;
+      rang = false;
+      lastTickSecond = null;
+
+      $("title").textContent = "Тестовый отсчёт";
       timer.classList.remove("clock-mode", "no-days-mode");
-      $("title").textContent = "До нового года осталось";
+
+      const originalTarget = target.getTime();
+      // Включаем временную цель только на время теста.
+      window.testCountdownTarget = testTarget;
+      window.originalCountdownTarget = originalTarget;
 
       update();
     });
 
     $("sound-test").addEventListener("click", async () => {
-      const context = getAudioContext();
-
-      if (context && context.state === "suspended") {
-        await context.resume().catch(() => {});
-      }
-
-      await prepareTick();
+      await unlockAudio();
       playFromStart(testAudio);
     });
 
-    // Предварительная загрузка тика.
-    prepareTick();
+    // Если включён тестовый отсчёт, update() использует тестовую цель.
+    const normalUpdate = update;
+    update = function () {
+      if (window.testCountdownTarget) {
+        const testTarget = window.testCountdownTarget;
+        const remainingMs = Math.max(0, testTarget - Date.now());
+        const totalSeconds = Math.ceil(remainingMs / 1000);
 
+        if (remainingMs === 0) {
+          window.testCountdownTarget = null;
+          $("title").textContent = "Тест завершён";
+          timer.classList.remove("no-days-mode");
+          timer.classList.add("clock-mode");
+          updateMoscowClock();
+          playRing();
+          return;
+        }
+
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+
+        $("days").textContent = String(days).padStart(2, "0");
+        $("hours").textContent = String(hours).padStart(2, "0");
+        $("minutes").textContent = String(minutes).padStart(2, "0");
+        $("seconds").textContent = String(seconds).padStart(2, "0");
+
+        $("days-label").textContent = plural(days, ["день", "дня", "дней"]);
+        $("hours-label").textContent = plural(hours, ["час", "часа", "часов"]);
+        $("minutes-label").textContent =
+          plural(minutes, ["минута", "минуты", "минут"]);
+        $("seconds-label").textContent =
+          plural(seconds, ["секунда", "секунды", "секунд"]);
+
+        timer.classList.toggle("no-days-mode", totalSeconds <= 86400);
+
+        if (
+          totalSeconds <= 60 &&
+          totalSeconds !== lastTickSecond
+        ) {
+          playTick();
+          lastTickSecond = totalSeconds;
+        }
+
+        return;
+      }
+
+      normalUpdate();
+    };
+
+    prepareSounds();
     update();
     setInterval(update, 100);
 
-    // Снег на отдельном canvas, под элементами страницы.
+    // Снег.
     const canvas = $("snow");
     const ctx = canvas.getContext("2d");
     let width = 0;
