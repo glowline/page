@@ -103,10 +103,6 @@
       text-align: center;
     }
 
-    #days-unit {
-      min-width: 3ch;
-    }
-
     .number {
       display: block;
       width: 100%;
@@ -217,6 +213,11 @@
         --text-size: 1rem;
       }
 
+      .timer {
+        --timer-size: clamp(2.4rem, 11vw, 4rem);
+        --item-gap: 6px;
+      }
+
       .qr {
         width: clamp(200px, 60vw, 260px);
       }
@@ -228,8 +229,8 @@
       }
 
       .timer {
-        --timer-size: clamp(1.8rem, 8vw, 2.6rem);
-        --item-gap: 3px;
+        --timer-size: clamp(2.2rem, 12vw, 3.4rem);
+        --item-gap: 6px;
       }
     }
 
