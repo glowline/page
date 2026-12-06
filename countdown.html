@@ -12,11 +12,14 @@
     }
 
     body {
+      --text-size: 1.2rem;
+
       margin: 0;
       min-height: 100svh;
-      overflow: hidden;
-      display: grid;
-      place-items: center;
+      overflow-x: hidden;
+      overflow-y: auto;
+      display: flex;
+      isolation: isolate;
       color: #fff;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
         Roboto, Arial, sans-serif;
@@ -28,12 +31,18 @@
           transparent 70%
         ),
         linear-gradient(160deg, #080506 0%, #040304 55%, #020203 100%);
-      animation: background-pulse 9s ease-in-out infinite;
     }
 
-    @keyframes background-pulse {
-      0%, 100% { filter: brightness(1); }
-      50% { filter: brightness(.72); }
+    /* Полупрозрачный шум смягчает полосы (бандинг) градиента. */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .06;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 160px 160px;
     }
 
     #snow {
@@ -49,6 +58,7 @@
       position: relative;
       z-index: 1;
       width: min(100% - 32px, 620px);
+      margin: auto;
       padding: 32px 16px;
       text-align: center;
     }
@@ -87,8 +97,8 @@
     }
 
     .unit {
-      flex: 0 0 2ch;
-      width: 2ch;
+      flex: 0 0 auto;
+      min-width: 2ch;
       text-align: center;
     }
 
@@ -114,7 +124,7 @@
     .label {
       margin-top: 10px;
       color: rgba(255, 255, 255, .3);
-      font-size: 1.2rem;
+      font-size: var(--text-size);
       line-height: 1.4;
       font-weight: 400;
       white-space: nowrap;
@@ -144,7 +154,7 @@
       max-width: 320px;
       margin: 28px auto 0;
       color: rgba(255, 255, 255, .3);
-      font-size: 1.2rem;
+      font-size: var(--text-size);
       line-height: 1.5;
     }
 
@@ -157,13 +167,13 @@
     }
 
     .test-button {
-      padding: 14px 48px;
+      padding: 12px 44px;
       border: 1px solid rgba(255, 255, 255, .18);
       border-radius: 8px;
       background: rgba(255, 255, 255, .06);
       color: rgba(255, 255, 255, .65);
       font: inherit;
-      font-size: .8rem;
+      font-size: var(--text-size);
       cursor: pointer;
     }
 
@@ -173,7 +183,7 @@
 
     .radio-link {
       color: rgba(255, 255, 255, .55);
-      font-size: 1.2rem;
+      font-size: var(--text-size);
       text-decoration: underline;
       text-underline-offset: 3px;
     }
@@ -182,20 +192,77 @@
       color: #fff;
     }
 
+    @media (max-width: 480px) {
+      body {
+        --text-size: 1rem;
+      }
+    }
+
     @media (max-width: 360px) {
+      body {
+        --text-size: .85rem;
+      }
+
       .timer {
         --timer-size: clamp(1.8rem, 8vw, 2.6rem);
         --item-gap: 3px;
       }
+    }
 
-      .label {
-        font-size: .65rem;
+    @media (max-height: 860px) {
+      main {
+        padding: 20px 16px;
+      }
+
+      .hero {
+        min-height: 140px;
+      }
+
+      .qr {
+        width: clamp(120px, 26vw, 150px);
+        margin-top: 20px;
+      }
+
+      .qr-caption {
+        margin-top: 14px;
+      }
+
+      .buttons {
+        margin-top: 18px;
+        gap: 12px;
       }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      body {
-        animation: none;
+    @media (max-height: 700px) {
+      main {
+        padding: 12px 16px;
+      }
+
+      .hero {
+        min-height: 110px;
+      }
+
+      h1 {
+        margin-bottom: 14px;
+      }
+
+      .qr {
+        width: clamp(100px, 22vw, 130px);
+        margin-top: 12px;
+        padding: 6px;
+      }
+
+      .qr-caption {
+        margin-top: 10px;
+      }
+
+      .buttons {
+        margin-top: 12px;
+        gap: 10px;
+      }
+
+      .test-button {
+        padding: 9px 32px;
       }
     }
   </style>
@@ -263,8 +330,8 @@
     </div>
   </main>
 
-  <audio id="tick-fallback" src="files/tick.flac" preload="auto"></audio>
-  <audio id="ring-fallback" src="files/ringing.mp3" preload="auto"></audio>
+  <audio id="tick-fallback" src="files/tick.mp3" preload="none"></audio>
+  <audio id="ring-fallback" src="files/ringing.mp3" preload="none"></audio>
   <audio id="test-sound" src="files/test.mp3" preload="auto"></audio>
 
   <script>
@@ -286,6 +353,7 @@
     let tickBuffer = null;
     let ringBuffer = null;
     let audioReady = false;
+    let soundsRequested = false;
 
     function getAudioContext() {
       const AudioContextClass =
@@ -309,9 +377,12 @@
     }
 
     async function prepareSounds() {
+      if (soundsRequested) return;
+      soundsRequested = true;
+
       try {
         [tickBuffer, ringBuffer] = await Promise.all([
-          loadSound("files/tick.flac"),
+          loadSound("files/tick.mp3"),
           loadSound("files/ringing.mp3")
         ]);
         audioReady = true;
@@ -327,6 +398,16 @@
         await context.resume().catch(() => {});
       }
     }
+
+    // Первое действие пользователя разблокирует звук и запускает загрузку/декодирование.
+    // Буферы оказываются готовы задолго до первых секунд отсчёта, поэтому тик без задержки.
+    function armAudio() {
+      unlockAudio();
+      prepareSounds();
+    }
+
+    document.addEventListener("pointerdown", armAudio, { once: true });
+    document.addEventListener("keydown", armAudio, { once: true });
 
     function playBuffer(buffer, fallbackAudio) {
       const context = getAudioContext();
@@ -358,10 +439,6 @@
       audio.currentTime = 0;
       return audio.play().catch(() => {});
     }
-
-    // Первое действие пользователя пытается разблокировать звук на мобильных браузерах.
-    document.addEventListener("pointerdown", unlockAudio, { once: true });
-    document.addEventListener("keydown", unlockAudio, { once: true });
 
     // Перевод местного времени в нужной зоне в точный момент UTC.
     // Так учитываются правила часового пояса, заданные в браузере.
@@ -427,13 +504,16 @@
       return forms[2];
     }
 
+    // Форматтер создаётся один раз, а не 10 раз в секунду.
+    const moscowClockFormatter = new Intl.DateTimeFormat("ru-RU", {
+      timeZone: "Europe/Moscow",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    });
+
     function updateMoscowClock() {
-      const parts = new Intl.DateTimeFormat("ru-RU", {
-        timeZone: "Europe/Moscow",
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23"
-      }).formatToParts(new Date());
+      const parts = moscowClockFormatter.formatToParts(new Date());
 
       const time = Object.fromEntries(
         parts
@@ -443,6 +523,31 @@
 
       $("hours").textContent = time.hour;
       $("minutes").textContent = time.minute;
+    }
+
+    // Пишем в DOM только если значение реально изменилось.
+    function setText(id, value) {
+      const el = $(id);
+      if (el.textContent !== value) el.textContent = value;
+    }
+
+    function renderCountdown(totalSeconds) {
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      setText("days", String(days).padStart(2, "0"));
+      setText("hours", String(hours).padStart(2, "0"));
+      setText("minutes", String(minutes).padStart(2, "0"));
+      setText("seconds", String(seconds).padStart(2, "0"));
+
+      setText("days-label", plural(days, ["день", "дня", "дней"]));
+      setText("hours-label", plural(hours, ["час", "часа", "часов"]));
+      setText("minutes-label", plural(minutes, ["минута", "минуты", "минут"]));
+      setText("seconds-label", plural(seconds, ["секунда", "секунды", "секунд"]));
+
+      timer.classList.toggle("no-days-mode", totalSeconds <= 86400);
     }
 
     function update() {
@@ -464,26 +569,7 @@
         return;
       }
 
-      const days = Math.floor(totalSeconds / 86400);
-      const hours = Math.floor((totalSeconds % 86400) / 3600);
-      const minutes = Math.floor((totalSeconds % 3600) / 60);
-      const seconds = totalSeconds % 60;
-
-      $("days").textContent = String(days).padStart(2, "0");
-      $("hours").textContent = String(hours).padStart(2, "0");
-      $("minutes").textContent = String(minutes).padStart(2, "0");
-      $("seconds").textContent = String(seconds).padStart(2, "0");
-
-      $("days-label").textContent =
-        plural(days, ["день", "дня", "дней"]);
-      $("hours-label").textContent =
-        plural(hours, ["час", "часа", "часов"]);
-      $("minutes-label").textContent =
-        plural(minutes, ["минута", "минуты", "минут"]);
-      $("seconds-label").textContent =
-        plural(seconds, ["секунда", "секунды", "секунд"]);
-
-      timer.classList.toggle("no-days-mode", totalSeconds <= 86400);
+      renderCountdown(totalSeconds);
 
       if (
         totalSeconds > 0 &&
@@ -497,6 +583,7 @@
 
     countdownTestButton.addEventListener("click", async () => {
       await unlockAudio();
+      prepareSounds();
 
       // Тестовый отсчёт на 2 минуты 30 секунд от текущего момента.
       const testTarget = Date.now() + 150_000;
@@ -537,24 +624,7 @@
           return;
         }
 
-        const days = Math.floor(totalSeconds / 86400);
-        const hours = Math.floor((totalSeconds % 86400) / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
-
-        $("days").textContent = String(days).padStart(2, "0");
-        $("hours").textContent = String(hours).padStart(2, "0");
-        $("minutes").textContent = String(minutes).padStart(2, "0");
-        $("seconds").textContent = String(seconds).padStart(2, "0");
-
-        $("days-label").textContent = plural(days, ["день", "дня", "дней"]);
-        $("hours-label").textContent = plural(hours, ["час", "часа", "часов"]);
-        $("minutes-label").textContent =
-          plural(minutes, ["минута", "минуты", "минут"]);
-        $("seconds-label").textContent =
-          plural(seconds, ["секунда", "секунды", "секунд"]);
-
-        timer.classList.toggle("no-days-mode", totalSeconds <= 86400);
+        renderCountdown(totalSeconds);
 
         if (
           totalSeconds <= 60 &&
@@ -580,6 +650,8 @@
     let width = 0;
     let height = 0;
     let flakes = [];
+    let rafId = null;
+    let frame = 0;
 
     function resizeSnow() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -602,7 +674,7 @@
       }));
     }
 
-    function drawSnow() {
+    function drawSnowFrame() {
       ctx.clearRect(0, 0, width, height);
 
       for (const flake of flakes) {
@@ -622,13 +694,43 @@
         if (flake.x < -4) flake.x = width + 4;
         if (flake.x > width + 4) flake.x = -4;
       }
-
-      requestAnimationFrame(drawSnow);
     }
 
-    window.addEventListener("resize", resizeSnow);
+    // Около 30 fps: снегу большая частота кадров не нужна.
+    function drawSnow() {
+      if (frame++ % 2 === 0) drawSnowFrame();
+      rafId = requestAnimationFrame(drawSnow);
+    }
+
+    function startSnow() {
+      if (rafId === null) {
+        rafId = requestAnimationFrame(drawSnow);
+      }
+    }
+
+    function stopSnow() {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopSnow();
+      } else {
+        startSnow();
+      }
+    });
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(resizeSnow, 150);
+    });
+
     resizeSnow();
-    drawSnow();
+    startSnow();
   </script>
 </body>
 </html>
