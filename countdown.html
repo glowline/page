@@ -5,10 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>До нового года осталось</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=REM:wght@400;500;600;700&display=swap" rel="stylesheet">
-
   <style>
     * {
       box-sizing: border-box;
@@ -21,7 +17,8 @@
       display: grid;
       place-items: center;
       color: #fff;
-      font-family: Arial, Helvetica, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, Arial, sans-serif;
       background:
         radial-gradient(
           ellipse at 50% 88%,
@@ -30,6 +27,17 @@
           transparent 70%
         ),
         linear-gradient(160deg, #080506 0%, #040304 55%, #020203 100%);
+      animation: background-pulse 9s ease-in-out infinite;
+    }
+
+    @keyframes background-pulse {
+      0%, 100% {
+        filter: brightness(1);
+      }
+
+      50% {
+        filter: brightness(.72);
+      }
     }
 
     #snow {
@@ -64,68 +72,59 @@
       font-weight: 500;
     }
 
-    /*
-      В таймере каждая группа чисел и каждое двоеточие
-      занимают отдельную колонку.
-    */
     .timer {
       --timer-size: clamp(2.2rem, 9vw, 4.8rem);
-      --colon-size: .45ch;
-      --column-gap: clamp(2px, .65vw, 6px);
+      --item-gap: clamp(4px, 1vw, 10px);
 
-      display: grid;
-      grid-template-columns:
-        2ch var(--colon-size)
-        2ch var(--colon-size)
-        2ch var(--colon-size)
-        2ch;
-      align-items: start;
+      display: flex;
+      align-items: flex-start;
       justify-content: center;
-      column-gap: var(--column-gap);
+      gap: var(--item-gap);
       width: max-content;
       max-width: 100%;
       margin: 0 auto;
-      font-family: "REM", sans-serif;
+      font-family: inherit;
       font-size: var(--timer-size);
       line-height: 1;
-      font-weight: 600;
+      font-weight: 900;
       font-variant-numeric: tabular-nums;
       font-feature-settings: "tnum";
     }
 
     .unit {
-      min-width: 0;
+      flex: 0 0 2ch;
+      width: 2ch;
       text-align: center;
     }
 
     .number {
       display: block;
       width: 100%;
-      font-family: "REM", sans-serif;
+      font-family: inherit;
       font-size: 1em;
       line-height: 1;
-      font-weight: 600;
+      font-weight: 900;
       font-variant-numeric: tabular-nums;
       font-feature-settings: "tnum";
-      letter-spacing: 0;
+      letter-spacing: -.04em;
       text-align: center;
       white-space: nowrap;
     }
 
     .separator {
+      flex: 0 0 auto;
       display: block;
-      width: var(--colon-size);
-      font-family: "REM", sans-serif;
+      font-family: inherit;
       font-size: 1em;
       line-height: 1;
-      font-weight: 600;
+      font-weight: 900;
       text-align: center;
     }
 
     .label {
       margin-top: 10px;
       color: rgba(255, 255, 255, .3);
-      font-family: Arial, Helvetica, sans-serif;
+      font-family: inherit;
       font-size: .75rem;
       line-height: 1.4;
       font-weight: 400;
@@ -133,22 +132,9 @@
       white-space: nowrap;
     }
 
-    /* Меньше суток: часы, минуты, секунды. */
-    .timer.no-days-mode {
-      grid-template-columns:
-        2ch var(--colon-size)
-        2ch var(--colon-size)
-        2ch;
-    }
-
     .timer.no-days-mode #days-unit,
     .timer.no-days-mode #days-separator {
       display: none;
-    }
-
-    /* После отсчёта: московское время ЧЧ:ММ. */
-    .timer.clock-mode {
-      grid-template-columns: 2ch var(--colon-size) 2ch;
     }
 
     .timer.clock-mode #days-unit,
@@ -161,7 +147,7 @@
 
     .qr {
       display: block;
-      width: clamp(110px, 28vw, 150px);
+      width: clamp(150px, 36vw, 190px);
       height: auto;
       margin: 34px auto 0;
       padding: 8px;
@@ -171,7 +157,7 @@
 
     .qr-caption {
       max-width: 320px;
-      margin: 18px auto 0;
+      margin: 28px auto 0;
       color: rgba(255, 255, 255, .3);
       font-size: .8rem;
       line-height: 1.5;
@@ -191,7 +177,7 @@
       border-radius: 8px;
       background: rgba(255, 255, 255, .06);
       color: rgba(255, 255, 255, .55);
-      font: inherit;
+      font-family: inherit;
       font-size: .8rem;
       cursor: pointer;
     }
@@ -214,11 +200,17 @@
     @media (max-width: 360px) {
       .timer {
         --timer-size: clamp(1.8rem, 8vw, 2.6rem);
-        --column-gap: 2px;
+        --item-gap: 3px;
       }
 
       .label {
         font-size: .65rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body {
+        animation: none;
       }
     }
   </style>
@@ -252,7 +244,7 @@
             <div class="label" id="minutes-label">минут</div>
           </div>
 
-          <span class="separator minutes-separator" id="minutes-separator" aria-hidden="true">:</span>
+          <span class="separator" id="minutes-separator" aria-hidden="true">:</span>
 
           <div class="unit" id="seconds-unit">
             <span class="number" id="seconds">00</span>
@@ -286,17 +278,88 @@
     </div>
   </main>
 
-  <audio id="tick" src="files/tick.flac" preload="auto"></audio>
   <audio id="ring" src="files/ringing.mp3" preload="auto"></audio>
   <audio id="test-sound" src="files/test.mp3" preload="auto"></audio>
 
   <script>
     const $ = (id) => document.getElementById(id);
 
-    const tickAudio = $("tick");
     const ringAudio = $("ring");
     const testAudio = $("test-sound");
     const timer = $("timer");
+
+    // Звук тика декодируется заранее, чтобы уменьшить задержку воспроизведения.
+    let audioContext;
+    let tickBuffer = null;
+    let tickLoadPromise = null;
+
+    function getAudioContext() {
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+
+      if (!AudioContextClass) return null;
+
+      audioContext ??= new AudioContextClass();
+      return audioContext;
+    }
+
+    function prepareTick() {
+      if (tickBuffer) return Promise.resolve(tickBuffer);
+      if (tickLoadPromise) return tickLoadPromise;
+
+      tickLoadPromise = (async () => {
+        try {
+          const context = getAudioContext();
+          if (!context) return null;
+
+          const response = await fetch("files/tick.flac");
+          if (!response.ok) {
+            throw new Error(`Ошибка загрузки tick.flac: ${response.status}`);
+          }
+
+          tickBuffer = await context.decodeAudioData(
+            await response.arrayBuffer()
+          );
+
+          return tickBuffer;
+        } catch (error) {
+          console.warn("Не удалось подготовить звук тика:", error);
+          return null;
+        }
+      })();
+
+      return tickLoadPromise;
+    }
+
+    function playTick() {
+      const context = getAudioContext();
+
+      if (context && tickBuffer) {
+        if (context.state === "suspended") {
+          context.resume().catch(() => {});
+        }
+
+        const source = context.createBufferSource();
+        source.buffer = tickBuffer;
+        source.connect(context.destination);
+        source.start();
+        return;
+      }
+
+      // Запасной способ, если Web Audio API или декодирование недоступны.
+      const fallbackTick = new Audio("files/tick.flac");
+      fallbackTick.preload = "auto";
+      fallbackTick.play().catch(() => {});
+    }
+
+    function playFromStart(audio) {
+      audio.pause();
+      audio.currentTime = 0;
+
+      return audio.play().catch(() => {
+        // Браузер может блокировать звук до взаимодействия со страницей.
+      });
+    }
 
     // Местное время устройства: 1 января 2027 года, 00:00.
     let target = new Date(2027, 0, 1, 0, 0, 0, 0);
@@ -311,15 +374,6 @@
       if (last > 1 && last < 5) return forms[1];
       if (last === 1) return forms[0];
       return forms[2];
-    }
-
-    function playFromStart(audio) {
-      audio.pause();
-      audio.currentTime = 0;
-
-      return audio.play().catch(() => {
-        // Браузер может блокировать звук до взаимодействия со страницей.
-      });
     }
 
     function updateMoscowClock() {
@@ -359,7 +413,6 @@
         return;
       }
 
-      const totalMinutes = Math.floor(totalSeconds / 60);
       const days = Math.floor(totalSeconds / 86400);
       const hours = Math.floor((totalSeconds % 86400) / 3600);
       const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -379,20 +432,18 @@
       $("seconds-label").textContent =
         plural(seconds, ["секунда", "секунды", "секунд"]);
 
-      // При остатке в сутки или меньше скрываем колонку дней.
       if (totalSeconds <= 86400) {
         timer.classList.add("no-days-mode");
       } else {
         timer.classList.remove("no-days-mode");
       }
 
-      // Тикаем каждую секунду в последнюю минуту.
       if (
-        totalMinutes < 1 &&
         totalSeconds > 0 &&
+        totalSeconds <= 60 &&
         totalSeconds !== lastTickSecond
       ) {
-        playFromStart(tickAudio);
+        playTick();
         lastTickSecond = totalSeconds;
       }
     }
@@ -408,9 +459,19 @@
       update();
     });
 
-    $("sound-test").addEventListener("click", () => {
+    $("sound-test").addEventListener("click", async () => {
+      const context = getAudioContext();
+
+      if (context && context.state === "suspended") {
+        await context.resume().catch(() => {});
+      }
+
+      await prepareTick();
       playFromStart(testAudio);
     });
+
+    // Предварительная загрузка тика.
+    prepareTick();
 
     update();
     setInterval(update, 100);
