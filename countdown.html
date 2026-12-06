@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>До нового года осталось</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=REM:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-family: Arial, Helvetica, sans-serif;
+      background:
+        radial-gradient(
+          ellipse at 50% 88%,
+          rgba(112, 0, 16, .72) 0%,
+          rgba(55, 0, 10, .42) 36%,
+          transparent 70%
+        ),
+        linear-gradient(160deg, #080506 0%, #040304 55%, #020203 100%);
+    }
+
+    #snow {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      width: min(100% - 32px, 620px);
+      padding: 32px 16px;
+      text-align: center;
+    }
+
+    .hero {
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    h1 {
+      margin: 0 0 24px;
+      font-size: clamp(1.2rem, 4vw, 1.8rem);
+      line-height: 1.3;
+      font-weight: 500;
+    }
+
+    /*
+      В таймере каждая группа чисел и каждое двоеточие
+      занимают отдельную колонку.
+    */
+    .timer {
+      --timer-size: clamp(2.2rem, 9vw, 4.8rem);
+      --colon-size: .45ch;
+      --column-gap: clamp(2px, .65vw, 6px);
+
+      display: grid;
+      grid-template-columns:
+        2ch var(--colon-size)
+        2ch var(--colon-size)
+        2ch var(--colon-size)
+        2ch;
+      align-items: start;
+      justify-content: center;
+      column-gap: var(--column-gap);
+      width: max-content;
+      max-width: 100%;
+      margin: 0 auto;
+      font-family: "REM", sans-serif;
+      font-size: var(--timer-size);
+      line-height: 1;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum";
+    }
+
+    .unit {
+      min-width: 0;
+      text-align: center;
+    }
+
+    .number {
+      display: block;
+      width: 100%;
+      font-family: "REM", sans-serif;
+      font-size: 1em;
+      line-height: 1;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum";
+      letter-spacing: 0;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .separator {
+      display: block;
+      width: var(--colon-size);
+      font-family: "REM", sans-serif;
+      font-size: 1em;
+      line-height: 1;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .label {
+      margin-top: 10px;
+      color: rgba(255, 255, 255, .3);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: .75rem;
+      line-height: 1.4;
+      font-weight: 400;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Меньше суток: часы, минуты, секунды. */
+    .timer.no-days-mode {
+      grid-template-columns:
+        2ch var(--colon-size)
+        2ch var(--colon-size)
+        2ch;
+    }
+
+    .timer.no-days-mode #days-unit,
+    .timer.no-days-mode #days-separator {
+      display: none;
+    }
+
+    /* После отсчёта: московское время ЧЧ:ММ. */
+    .timer.clock-mode {
+      grid-template-columns: 2ch var(--colon-size) 2ch;
+    }
+
+    .timer.clock-mode #days-unit,
+    .timer.clock-mode #days-separator,
+    .timer.clock-mode #seconds-unit,
+    .timer.clock-mode #minutes-separator,
+    .timer.clock-mode .label {
+      display: none;
+    }
+
+    .qr {
+      display: block;
+      width: clamp(110px, 28vw, 150px);
+      height: auto;
+      margin: 34px auto 0;
+      padding: 8px;
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    .qr-caption {
+      max-width: 320px;
+      margin: 18px auto 0;
+      color: rgba(255, 255, 255, .3);
+      font-size: .8rem;
+      line-height: 1.5;
+    }
+
+    .buttons {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-top: 28px;
+    }
+
+    .test-button {
+      padding: 9px 14px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .06);
+      color: rgba(255, 255, 255, .55);
+      font: inherit;
+      font-size: .8rem;
+      cursor: pointer;
+    }
+
+    .test-button:hover {
+      background: rgba(255, 255, 255, .12);
+    }
+
+    .radio-link {
+      color: rgba(255, 255, 255, .55);
+      font-size: .8rem;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .radio-link:hover {
+      color: #fff;
+    }
+
+    @media (max-width: 360px) {
+      .timer {
+        --timer-size: clamp(1.8rem, 8vw, 2.6rem);
+        --column-gap: 2px;
+      }
+
+      .label {
+        font-size: .65rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <main>
+    <section class="hero">
+      <div id="countdown">
+        <h1 id="title">До нового года осталось</h1>
+
+        <div class="timer" id="timer" role="timer" aria-live="off">
+          <div class="unit" id="days-unit">
+            <span class="number" id="days">00</span>
+            <div class="label" id="days-label">дней</div>
+          </div>
+
+          <span class="separator" id="days-separator" aria-hidden="true">:</span>
+
+          <div class="unit">
+            <span class="number" id="hours">00</span>
+            <div class="label" id="hours-label">часов</div>
+          </div>
+
+          <span class="separator" aria-hidden="true">:</span>
+
+          <div class="unit">
+            <span class="number" id="minutes">00</span>
+            <div class="label" id="minutes-label">минут</div>
+          </div>
+
+          <span class="separator minutes-separator" id="minutes-separator" aria-hidden="true">:</span>
+
+          <div class="unit" id="seconds-unit">
+            <span class="number" id="seconds">00</span>
+            <div class="label" id="seconds-label">секунд</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <img class="qr" src="files/qrcode.svg" alt="QR-код этой страницы">
+
+    <p class="qr-caption">
+      Отсканируй QR-код, чтобы открыть эту страницу на смартфоне
+    </p>
+
+    <div class="buttons">
+      <button class="test-button" id="countdown-test" type="button">
+        Тест: перемотать на 00:02:30
+      </button>
+
+      <button class="test-button" id="sound-test" type="button">
+        Проверка звука
+      </button>
+
+      <a
+        class="radio-link"
+        href="https://translate.google.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Открыть BroStation</a>
+    </div>
+  </main>
+
+  <audio id="tick" src="files/tick.flac" preload="auto"></audio>
+  <audio id="ring" src="files/ringing.mp3" preload="auto"></audio>
+  <audio id="test-sound" src="files/test.mp3" preload="auto"></audio>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const tickAudio = $("tick");
+    const ringAudio = $("ring");
+    const testAudio = $("test-sound");
+    const timer = $("timer");
+
+    // Местное время устройства: 1 января 2027 года, 00:00.
+    let target = new Date(2027, 0, 1, 0, 0, 0, 0);
+    let lastTickSecond = null;
+    let rang = false;
+
+    function plural(value, forms) {
+      const n = Math.abs(value) % 100;
+      const last = n % 10;
+
+      if (n > 10 && n < 20) return forms[2];
+      if (last > 1 && last < 5) return forms[1];
+      if (last === 1) return forms[0];
+      return forms[2];
+    }
+
+    function playFromStart(audio) {
+      audio.pause();
+      audio.currentTime = 0;
+
+      return audio.play().catch(() => {
+        // Браузер может блокировать звук до взаимодействия со страницей.
+      });
+    }
+
+    function updateMoscowClock() {
+      const parts = new Intl.DateTimeFormat("ru-RU", {
+        timeZone: "Europe/Moscow",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+      }).formatToParts(new Date());
+
+      const time = Object.fromEntries(
+        parts
+          .filter((part) => part.type !== "literal")
+          .map((part) => [part.type, part.value])
+      );
+
+      $("hours").textContent = time.hour;
+      $("minutes").textContent = time.minute;
+    }
+
+    function update() {
+      if (rang) {
+        updateMoscowClock();
+        return;
+      }
+
+      const remainingMs = Math.max(0, target.getTime() - Date.now());
+      const totalSeconds = Math.ceil(remainingMs / 1000);
+
+      if (remainingMs === 0) {
+        rang = true;
+        $("title").textContent = "С новым, 2027 годом!";
+        timer.classList.remove("no-days-mode");
+        timer.classList.add("clock-mode");
+        updateMoscowClock();
+        playFromStart(ringAudio);
+        return;
+      }
+
+      const totalMinutes = Math.floor(totalSeconds / 60);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      $("days").textContent = String(days).padStart(2, "0");
+      $("hours").textContent = String(hours).padStart(2, "0");
+      $("minutes").textContent = String(minutes).padStart(2, "0");
+      $("seconds").textContent = String(seconds).padStart(2, "0");
+
+      $("days-label").textContent =
+        plural(days, ["день", "дня", "дней"]);
+      $("hours-label").textContent =
+        plural(hours, ["час", "часа", "часов"]);
+      $("minutes-label").textContent =
+        plural(minutes, ["минута", "минуты", "минут"]);
+      $("seconds-label").textContent =
+        plural(seconds, ["секунда", "секунды", "секунд"]);
+
+      // При остатке в сутки или меньше скрываем колонку дней.
+      if (totalSeconds <= 86400) {
+        timer.classList.add("no-days-mode");
+      } else {
+        timer.classList.remove("no-days-mode");
+      }
+
+      // Тикаем каждую секунду в последнюю минуту.
+      if (
+        totalMinutes < 1 &&
+        totalSeconds > 0 &&
+        totalSeconds !== lastTickSecond
+      ) {
+        playFromStart(tickAudio);
+        lastTickSecond = totalSeconds;
+      }
+    }
+
+    $("countdown-test").addEventListener("click", () => {
+      target = new Date(Date.now() + 150_000);
+      lastTickSecond = null;
+      rang = false;
+
+      timer.classList.remove("clock-mode", "no-days-mode");
+      $("title").textContent = "До нового года осталось";
+
+      update();
+    });
+
+    $("sound-test").addEventListener("click", () => {
+      playFromStart(testAudio);
+    });
+
+    update();
+    setInterval(update, 100);
+
+    // Снег на отдельном canvas, под элементами страницы.
+    const canvas = $("snow");
+    const ctx = canvas.getContext("2d");
+    let width = 0;
+    let height = 0;
+    let flakes = [];
+
+    function resizeSnow() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const count = Math.min(120, Math.floor(width / 8));
+
+      flakes = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radius: Math.random() * 2 + .7,
+        speed: Math.random() * 1.1 + .35,
+        drift: (Math.random() - .5) * .45,
+        opacity: Math.random() * .45 + .2
+      }));
+    }
+
+    function drawSnow() {
+      ctx.clearRect(0, 0, width, height);
+
+      for (const flake of flakes) {
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+        ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        flake.y += flake.speed;
+        flake.x += flake.drift;
+
+        if (flake.y > height + 4) {
+          flake.y = -4;
+          flake.x = Math.random() * width;
+        }
+
+        if (flake.x < -4) flake.x = width + 4;
+        if (flake.x > width + 4) flake.x = -4;
+      }
+
+      requestAnimationFrame(drawSnow);
+    }
+
+    window.addEventListener("resize", resizeSnow);
+    resizeSnow();
+    drawSnow();
+  </script>
+</body>
+</html>
