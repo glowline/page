@@ -33,7 +33,6 @@
         linear-gradient(160deg, #040303 0%, #010101 55%, #000000 100%);
     }
 
-    /* Полупрозрачный шум смягчает полосы (бандинг) градиента. */
     body::before {
       content: "";
       position: fixed;
@@ -107,9 +106,6 @@
       white-space: nowrap;
     }
 
-    /* Двоеточие меньше цифр и сдвинуто вниз, чтобы
-       визуально стоять по центру между разрядами
-       (глиф «:» сам по себе прижат к базовой линии). */
     .separator {
       flex: 0 0 auto;
       display: block;
@@ -119,8 +115,6 @@
       transform: translateY(.09em);
     }
 
-    /* Подписи позиционированы абсолютно, чтобы их смена
-       (день/дня/дней и т.д.) не двигала колонки таймера. */
     .label {
       position: absolute;
       top: 100%;
@@ -144,19 +138,14 @@
       display: none;
     }
 
-    /* Плеер отступы от таймера
-       тянуться от высоты экрана (svh). */
     .player {
-      width: min(100%, 600px);
-      margin: clamp(24px, 5svh, 44px) auto 0;
-      min-height: 170px;
+      width: min(100%, 480px);
+      margin: clamp(40px, 8svh, 64px) auto 0;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
-    /* Пока скрипт caster.fm не отрисовал плеер,
-       ссылки внутри виджета не показываем. */
     .player .cstrEmbed > a {
       display: none;
     }
@@ -177,10 +166,6 @@
       .timer {
         --timer-size: clamp(2rem, 10vw, 3.2rem);
         --item-gap: 5px;
-      }
-
-      .player {
-        width: 100%;
       }
     }
 
@@ -205,9 +190,7 @@
       }
 
       .player {
-        width: clamp(240px, 26svh, 320px);
-        margin-top: 20px;
-        min-height: 150px;
+        margin-top: 36px;
       }
 
       .player-caption {
@@ -225,9 +208,7 @@
       }
 
       .player {
-        width: clamp(200px, 22svh, 280px);
-        margin-top: 16px;
-        min-height: 130px;
+        margin-top: 28px;
       }
 
       .player-caption {
@@ -273,7 +254,6 @@
       </div>
     </section>
 
-    <!-- Плеер caster.fm вместо QR-кода. -->
     <div class="player">
       <div data-type="newStreamPlayer" data-publicToken="96e55629-afbc-4f63-849c-c291dbee5416" data-theme="dark" data-color="DB2828" data-channelId="" data-rendered="false" class="cstrEmbed"><a href="https://www.caster.fm">Shoutcast Hosting</a> <a href="https://www.caster.fm">Stream Hosting</a> <a href="https://www.caster.fm">Radio Server Hosting</a></div>
       <script src="https://cdn.cloud.caster.fm/widgets/embed.js"></script>
@@ -332,7 +312,6 @@
         ]);
         audioReady = true;
       } catch (error) {
-        // Используем заранее созданные <audio> элементы как запасной вариант.
         console.warn("Не удалось декодировать звук через Web Audio API:", error);
       }
     }
@@ -344,8 +323,6 @@
       }
     }
 
-    // Первое действие пользователя разблокирует звук и запускает загрузку/декодирование.
-    // Буферы оказываются готовы задолго до первых секунд отсчёта, поэтому тик без задержки.
     function armAudio() {
       unlockAudio();
       prepareSounds();
@@ -365,7 +342,6 @@
         return;
       }
 
-      // Переиспользуем один и тот же элемент, а не создаём новый на каждый тик.
       fallbackAudio.pause();
       fallbackAudio.currentTime = 0;
       fallbackAudio.play().catch(() => {});
@@ -379,8 +355,6 @@
       playBuffer(ringBuffer, ringFallback);
     }
 
-    // Перевод местного времени в нужной зоне в точный момент UTC.
-    // Так учитываются правила часового пояса, заданные в браузере.
     function zonedDateTimeToDate(year, month, day, hour, minute, second, timeZone) {
       const desiredUtc = Date.UTC(
         year,
@@ -443,7 +417,6 @@
       return forms[2];
     }
 
-    // Форматтер создаётся один раз, а не 10 раз в секунду.
     const moscowClockFormatter = new Intl.DateTimeFormat("ru-RU", {
       timeZone: "Europe/Moscow",
       hour: "2-digit",
@@ -464,7 +437,6 @@
       $("minutes").textContent = time.minute;
     }
 
-    // Пишем в DOM только если значение реально изменилось.
     function setText(id, value) {
       const el = $(id);
       if (el.textContent !== value) el.textContent = value;
