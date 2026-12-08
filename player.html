@@ -14,7 +14,9 @@
     body {
       --text-size: 1.1rem;
 
+      position: relative;
       margin: 0;
+      min-height: 100vh;
       min-height: 100svh;
       overflow-x: hidden;
       overflow-y: auto;
@@ -152,7 +154,6 @@
       display: none;
     }
 
-    /* Закрывает только область логотипа в левом нижнем углу плеера */
     .player-blocker {
       position: absolute;
       left: 0;
@@ -170,6 +171,41 @@
       color: rgba(255, 255, 255, .3);
       font-size: var(--text-size);
       line-height: 1.5;
+    }
+
+    /* Прозрачный слой снега поверх страницы; клики проходят сквозь него */
+    #snow-container {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .snowflake {
+      position: absolute;
+      top: -20px;
+      display: block;
+      border-radius: 50%;
+      background-color: #fff;
+      box-shadow: none;
+      pointer-events: none;
+      will-change: transform;
+      animation-name: snow-fall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+
+    @keyframes snow-fall {
+      0% {
+        transform: translate3d(0, -20px, 0);
+      }
+      50% {
+        transform: translate3d(20px, 50vh, 0);
+      }
+      100% {
+        transform: translate3d(-20px, 105vh, 0);
+      }
     }
 
     @media (min-width: 768px) {
@@ -314,6 +350,44 @@
     let ringBuffer = null;
     let audioReady = false;
     let soundsRequested = false;
+
+    function createSnow() {
+      let container = $("snow-container");
+
+      if (!container) {
+        container = document.createElement("div");
+        container.id = "snow-container";
+        container.setAttribute("aria-hidden", "true");
+        document.body.appendChild(container);
+      }
+
+      container.replaceChildren();
+
+      const flakesCount = window.innerWidth < 768 ? 100 : 180;
+
+      for (let i = 0; i < flakesCount; i++) {
+        const flake = document.createElement("span");
+        flake.className = "snowflake";
+
+        const size = Math.random() * 3 + 2;
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.left = `${Math.random() * 100}vw`;
+        flake.style.opacity = String(Math.random() * 0.15 + 0.08);
+        flake.style.animationDuration = `${Math.random() * 6 + 6}s`;
+        flake.style.animationDelay = `${-Math.random() * 12}s`;
+
+        container.appendChild(flake);
+      }
+    }
+
+    createSnow();
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(createSnow, 200);
+    });
 
     function getAudioContext() {
       const AudioContextClass =
