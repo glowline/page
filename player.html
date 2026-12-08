@@ -139,6 +139,8 @@
     }
 
     .player {
+      position: relative;
+      isolation: isolate;
       width: min(100%, 480px);
       margin: clamp(40px, 8svh, 64px) auto 0;
       display: flex;
@@ -150,12 +152,30 @@
       display: none;
     }
 
+    /* Закрывает только область логотипа в левом нижнем углу плеера */
+    .player-blocker {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      z-index: 999999;
+      width: 17%;
+      height: 18%;
+      background: transparent;
+      cursor: default;
+    }
+
     .player-caption {
       max-width: 320px;
       margin: clamp(10px, 2.5svh, 24px) auto 0;
       color: rgba(255, 255, 255, .3);
       font-size: var(--text-size);
       line-height: 1.5;
+    }
+
+    @media (min-width: 768px) {
+      .player {
+        width: min(100%, 580px);
+      }
     }
 
     @media (max-width: 480px) {
@@ -255,7 +275,22 @@
     </section>
 
     <div class="player">
-      <div data-type="newStreamPlayer" data-publicToken="96e55629-afbc-4f63-849c-c291dbee5416" data-theme="dark" data-color="DB2828" data-channelId="" data-rendered="false" class="cstrEmbed"><a href="https://www.caster.fm">Shoutcast Hosting</a> <a href="https://www.caster.fm">Stream Hosting</a> <a href="https://www.caster.fm">Radio Server Hosting</a></div>
+      <div
+        data-type="newStreamPlayer"
+        data-publicToken="96e55629-afbc-4f63-849c-c291dbee5416"
+        data-theme="dark"
+        data-color="DB2828"
+        data-channelId=""
+        data-rendered="false"
+        class="cstrEmbed"
+      >
+        <a href="https://www.caster.fm">Shoutcast Hosting</a>
+        <a href="https://www.caster.fm">Stream Hosting</a>
+        <a href="https://www.caster.fm">Radio Server Hosting</a>
+      </div>
+
+      <div class="player-blocker" aria-hidden="true"></div>
+
       <script src="https://cdn.cloud.caster.fm/widgets/embed.js"></script>
     </div>
 
@@ -356,15 +391,7 @@
     }
 
     function zonedDateTimeToDate(year, month, day, hour, minute, second, timeZone) {
-      const desiredUtc = Date.UTC(
-        year,
-        month - 1,
-        day,
-        hour,
-        minute,
-        second
-      );
-
+      const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, second);
       let timestamp = desiredUtc;
 
       for (let i = 0; i < 3; i++) {
