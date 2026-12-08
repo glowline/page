@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="files/favicon.ico" type="image/x-icon">
+  <title>BroStation</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      --text-size: 1.1rem;
+
+      margin: 0;
+      min-height: 100svh;
+      overflow-x: hidden;
+      overflow-y: auto;
+      display: flex;
+      isolation: isolate;
+      color: #fff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, Arial, sans-serif;
+      background:
+        radial-gradient(
+          ellipse at 50% 88%,
+          rgba(96, 0, 14, .68) 0%,
+          rgba(48, 0, 9, .38) 36%,
+          transparent 70%
+        ),
+        linear-gradient(160deg, #040303 0%, #010101 55%, #000000 100%);
+    }
+
+    /* Полупрозрачный шум смягчает полосы (бандинг) градиента. */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .05;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 160px 160px;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      width: min(100% - 32px, 620px);
+      margin: auto;
+      padding: 24px 16px;
+      text-align: center;
+    }
+
+    .hero {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: clamp(1.1rem, 4vw, 1.6rem);
+      line-height: 1.3;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .02em;
+    }
+
+    .timer {
+      --timer-size: clamp(2rem, 8vw, 3.6rem);
+      --item-gap: clamp(4px, 1vw, 10px);
+
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: var(--item-gap);
+      width: max-content;
+      max-width: 100%;
+      margin: 0 auto;
+      font-family: inherit;
+      font-size: var(--timer-size);
+      line-height: 1;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .unit {
+      position: relative;
+      flex: 0 0 auto;
+      min-width: 2ch;
+      text-align: center;
+    }
+
+    .number {
+      display: block;
+      width: 100%;
+      font-size: 1em;
+      line-height: 1;
+      font-weight: 900;
+      letter-spacing: -.04em;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Двоеточие меньше цифр и сдвинуто вниз, чтобы
+       визуально стоять по центру между разрядами
+       (глиф «:» сам по себе прижат к базовой линии). */
+    .separator {
+      flex: 0 0 auto;
+      display: block;
+      font-size: .8em;
+      line-height: 1;
+      font-weight: 900;
+      transform: translateY(.09em);
+    }
+
+    /* Подписи позиционированы абсолютно, чтобы их смена
+       (день/дня/дней и т.д.) не двигала колонки таймера. */
+    .label {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      margin-top: 6px;
+      color: rgba(255, 255, 255, .3);
+      font-size: var(--text-size);
+      line-height: 1.4;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .timer.no-days-mode #days-unit,
+    .timer.no-days-mode #days-separator,
+    .timer.clock-mode #days-unit,
+    .timer.clock-mode #days-separator,
+    .timer.clock-mode #seconds-unit,
+    .timer.clock-mode #minutes-separator,
+    .timer.clock-mode .label {
+      display: none;
+    }
+
+    /* Плеер отступы от таймера
+       тянуться от высоты экрана (svh). */
+    .player {
+      width: min(100%, 600px);
+      margin: clamp(24px, 5svh, 44px) auto 0;
+      min-height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Пока скрипт caster.fm не отрисовал плеер,
+       ссылки внутри виджета не показываем. */
+    .player .cstrEmbed > a {
+      display: none;
+    }
+
+    .player-caption {
+      max-width: 320px;
+      margin: clamp(10px, 2.5svh, 24px) auto 0;
+      color: rgba(255, 255, 255, .3);
+      font-size: var(--text-size);
+      line-height: 1.5;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        --text-size: .9rem;
+      }
+
+      .timer {
+        --timer-size: clamp(2rem, 10vw, 3.2rem);
+        --item-gap: 5px;
+      }
+
+      .player {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 360px) {
+      body {
+        --text-size: .8rem;
+      }
+
+      .timer {
+        --timer-size: clamp(1.9rem, 11vw, 2.9rem);
+        --item-gap: 5px;
+      }
+    }
+
+    @media (max-height: 860px) {
+      main {
+        padding: 14px 16px;
+      }
+
+      h1 {
+        margin-bottom: 12px;
+      }
+
+      .player {
+        width: clamp(240px, 26svh, 320px);
+        margin-top: 20px;
+        min-height: 150px;
+      }
+
+      .player-caption {
+        margin-top: 8px;
+      }
+    }
+
+    @media (max-height: 700px) {
+      main {
+        padding: 8px 16px;
+      }
+
+      h1 {
+        margin-bottom: 8px;
+      }
+
+      .player {
+        width: clamp(200px, 22svh, 280px);
+        margin-top: 16px;
+        min-height: 130px;
+      }
+
+      .player-caption {
+        margin-top: 5px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <section class="hero">
+      <div>
+        <h1 id="title">До нового года осталось</h1>
+
+        <div class="timer" id="timer" role="timer" aria-live="off">
+          <div class="unit" id="days-unit">
+            <span class="number" id="days">00</span>
+            <div class="label" id="days-label">дней</div>
+          </div>
+
+          <span class="separator" id="days-separator" aria-hidden="true">:</span>
+
+          <div class="unit">
+            <span class="number" id="hours">00</span>
+            <div class="label" id="hours-label">часов</div>
+          </div>
+
+          <span class="separator" aria-hidden="true">:</span>
+
+          <div class="unit">
+            <span class="number" id="minutes">00</span>
+            <div class="label" id="minutes-label">минут</div>
+          </div>
+
+          <span class="separator" id="minutes-separator" aria-hidden="true">:</span>
+
+          <div class="unit" id="seconds-unit">
+            <span class="number" id="seconds">00</span>
+            <div class="label" id="seconds-label">секунд</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Плеер caster.fm вместо QR-кода. -->
+    <div class="player">
+      <div data-type="newStreamPlayer" data-publicToken="96e55629-afbc-4f63-849c-c291dbee5416" data-theme="dark" data-color="DB2828" data-channelId="" data-rendered="false" class="cstrEmbed"><a href="https://www.caster.fm">Shoutcast Hosting</a> <a href="https://www.caster.fm">Stream Hosting</a> <a href="https://www.caster.fm">Radio Server Hosting</a></div>
+      <script src="https://cdn.cloud.caster.fm/widgets/embed.js"></script>
+    </div>
+
+    <p class="player-caption">
+      Прямой эфир BroStation прямо на этой странице
+    </p>
+  </main>
+
+  <audio id="tick-fallback" src="files/tick.mp3" preload="none"></audio>
+  <audio id="ring-fallback" src="files/ringing.mp3" preload="none"></audio>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const timer = $("timer");
+    const tickFallback = $("tick-fallback");
+    const ringFallback = $("ring-fallback");
+
+    let audioContext = null;
+    let tickBuffer = null;
+    let ringBuffer = null;
+    let audioReady = false;
+    let soundsRequested = false;
+
+    function getAudioContext() {
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+
+      if (!AudioContextClass) return null;
+      audioContext ??= new AudioContextClass();
+      return audioContext;
+    }
+
+    async function loadSound(url) {
+      const context = getAudioContext();
+      if (!context) return null;
+
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Не удалось загрузить ${url}: ${response.status}`);
+      }
+
+      return context.decodeAudioData(await response.arrayBuffer());
+    }
+
+    async function prepareSounds() {
+      if (soundsRequested) return;
+      soundsRequested = true;
+
+      try {
+        [tickBuffer, ringBuffer] = await Promise.all([
+          loadSound("files/tick.mp3"),
+          loadSound("files/ringing.mp3")
+        ]);
+        audioReady = true;
+      } catch (error) {
+        // Используем заранее созданные <audio> элементы как запасной вариант.
+        console.warn("Не удалось декодировать звук через Web Audio API:", error);
+      }
+    }
+
+    async function unlockAudio() {
+      const context = getAudioContext();
+      if (context && context.state === "suspended") {
+        await context.resume().catch(() => {});
+      }
+    }
+
+    // Первое действие пользователя разблокирует звук и запускает загрузку/декодирование.
+    // Буферы оказываются готовы задолго до первых секунд отсчёта, поэтому тик без задержки.
+    function armAudio() {
+      unlockAudio();
+      prepareSounds();
+    }
+
+    document.addEventListener("pointerdown", armAudio, { once: true });
+    document.addEventListener("keydown", armAudio, { once: true });
+
+    function playBuffer(buffer, fallbackAudio) {
+      const context = getAudioContext();
+
+      if (audioReady && context && buffer && context.state === "running") {
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(context.destination);
+        source.start();
+        return;
+      }
+
+      // Переиспользуем один и тот же элемент, а не создаём новый на каждый тик.
+      fallbackAudio.pause();
+      fallbackAudio.currentTime = 0;
+      fallbackAudio.play().catch(() => {});
+    }
+
+    function playTick() {
+      playBuffer(tickBuffer, tickFallback);
+    }
+
+    function playRing() {
+      playBuffer(ringBuffer, ringFallback);
+    }
+
+    // Перевод местного времени в нужной зоне в точный момент UTC.
+    // Так учитываются правила часового пояса, заданные в браузере.
+    function zonedDateTimeToDate(year, month, day, hour, minute, second, timeZone) {
+      const desiredUtc = Date.UTC(
+        year,
+        month - 1,
+        day,
+        hour,
+        minute,
+        second
+      );
+
+      let timestamp = desiredUtc;
+
+      for (let i = 0; i < 3; i++) {
+        const parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hourCycle: "h23"
+        }).formatToParts(new Date(timestamp));
+
+        const values = Object.fromEntries(
+          parts
+            .filter((part) => part.type !== "literal")
+            .map((part) => [part.type, Number(part.value)])
+        );
+
+        const representedAsUtc = Date.UTC(
+          values.year,
+          values.month - 1,
+          values.day,
+          values.hour,
+          values.minute,
+          values.second
+        );
+
+        timestamp += desiredUtc - representedAsUtc;
+      }
+
+      return new Date(timestamp);
+    }
+
+    const target = zonedDateTimeToDate(
+      2027, 1, 1, 0, 0, 0, "Europe/Moscow"
+    );
+
+    let lastTickSecond = null;
+    let rang = false;
+
+    function plural(value, forms) {
+      const n = Math.abs(value) % 100;
+      const last = n % 10;
+
+      if (n >= 11 && n <= 14) return forms[2];
+      if (last > 1 && last < 5) return forms[1];
+      if (last === 1) return forms[0];
+      return forms[2];
+    }
+
+    // Форматтер создаётся один раз, а не 10 раз в секунду.
+    const moscowClockFormatter = new Intl.DateTimeFormat("ru-RU", {
+      timeZone: "Europe/Moscow",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    });
+
+    function updateMoscowClock() {
+      const parts = moscowClockFormatter.formatToParts(new Date());
+
+      const time = Object.fromEntries(
+        parts
+          .filter((part) => part.type !== "literal")
+          .map((part) => [part.type, part.value])
+      );
+
+      $("hours").textContent = time.hour;
+      $("minutes").textContent = time.minute;
+    }
+
+    // Пишем в DOM только если значение реально изменилось.
+    function setText(id, value) {
+      const el = $(id);
+      if (el.textContent !== value) el.textContent = value;
+    }
+
+    function renderCountdown(totalSeconds) {
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      setText("days", String(days).padStart(2, "0"));
+      setText("hours", String(hours).padStart(2, "0"));
+      setText("minutes", String(minutes).padStart(2, "0"));
+      setText("seconds", String(seconds).padStart(2, "0"));
+
+      setText("days-label", plural(days, ["день", "дня", "дней"]));
+      setText("hours-label", plural(hours, ["час", "часа", "часов"]));
+      setText("minutes-label", plural(minutes, ["минута", "минуты", "минут"]));
+      setText("seconds-label", plural(seconds, ["секунда", "секунды", "секунд"]));
+
+      timer.classList.toggle("no-days-mode", totalSeconds <= 86400);
+    }
+
+    function update() {
+      if (rang) {
+        updateMoscowClock();
+        return;
+      }
+
+      const remainingMs = Math.max(0, target.getTime() - Date.now());
+      const totalSeconds = Math.ceil(remainingMs / 1000);
+
+      if (remainingMs === 0) {
+        rang = true;
+        $("title").textContent = "С новым, 2027 годом!";
+        timer.classList.remove("no-days-mode");
+        timer.classList.add("clock-mode");
+        updateMoscowClock();
+        playRing();
+        return;
+      }
+
+      renderCountdown(totalSeconds);
+
+      if (
+        totalSeconds > 0 &&
+        totalSeconds <= 60 &&
+        totalSeconds !== lastTickSecond
+      ) {
+        playTick();
+        lastTickSecond = totalSeconds;
+      }
+    }
+
+    prepareSounds();
+    update();
+    setInterval(update, 100);
+  </script>
+</body>
+</html>
