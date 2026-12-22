@@ -61,6 +61,10 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      /* Абсолютные подписи под таймером не занимают места,
+         поэтому резервируем его явно, чтобы на мобильных
+         QR-код не наезжал на слова «дней/часов/...». */
+      padding-bottom: 34px;
     }
 
     h1 {
@@ -247,6 +251,22 @@
 
       .qr {
         width: clamp(150px, 22svh, 210px);
+        margin-top: clamp(48px, 9svh, 72px);
+      }
+
+      /* Специфичность выше, чем у правил media (max-height),
+         чтобы мобильные отступы не перебивались на низких экранах. */
+      body .qr-caption {
+        margin-top: 18px;
+      }
+
+      body .buttons {
+        margin-top: 18px;
+        gap: 14px;
+      }
+
+      body .radio-link {
+        margin-top: 8px;
       }
     }
 
@@ -365,7 +385,7 @@
 
     <div class="buttons">
       <button class="test-button" id="sound-test" type="button">
-        Проверить звук
+        Проверка звука
       </button>
 
       <a
