@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="files/favicon.ico" type="image/x-icon">
-  <title>До нового года осталось</title>
+  <title>BroStation</title>
 
   <style>
     * {
@@ -14,7 +14,9 @@
     body {
       --text-size: 1.1rem;
 
+      position: relative;
       margin: 0;
+      min-height: 100vh;
       min-height: 100svh;
       overflow-x: hidden;
       overflow-y: auto;
@@ -33,7 +35,6 @@
         linear-gradient(160deg, #040303 0%, #010101 55%, #000000 100%);
     }
 
-    /* Полупрозрачный шум смягчает полосы (бандинг) градиента. */
     body::before {
       content: "";
       position: fixed;
@@ -43,15 +44,6 @@
       opacity: .05;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       background-size: 160px 160px;
-    }
-
-    #snow {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 0;
     }
 
     main {
@@ -81,8 +73,6 @@
     }
 
     .timer {
-      /* Чуть меньше цифр, чтобы подписи гарантированно
-         не наезжали на QR-код даже на низких экранах. */
       --timer-size: clamp(2rem, 8vw, 3.6rem);
       --item-gap: clamp(4px, 1vw, 10px);
 
@@ -118,9 +108,6 @@
       white-space: nowrap;
     }
 
-    /* Двоеточие меньше цифр и сдвинуто вниз, чтобы
-       визуально стоять по центру между разрядами
-       (глиф «:» сам по себе прижат к базовой линии). */
     .separator {
       flex: 0 0 auto;
       display: block;
@@ -130,8 +117,6 @@
       transform: translateY(.09em);
     }
 
-    /* Подписи позиционированы абсолютно, чтобы их смена
-       (день/дня/дней и т.д.) не двигала колонки таймера. */
     .label {
       position: absolute;
       top: 100%;
@@ -199,10 +184,6 @@
       cursor: pointer;
     }
 
-    .test-button[hidden] {
-      display: none;
-    }
-
     .test-button:hover {
       background: rgba(255, 255, 255, .12);
     }
@@ -217,6 +198,41 @@
 
     .radio-link:hover {
       color: #fff;
+    }
+
+    /* Прозрачный слой снега поверх страницы; клики проходят сквозь него */
+    #snow-container {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .snowflake {
+      position: absolute;
+      top: -20px;
+      display: block;
+      border-radius: 50%;
+      background-color: #fff;
+      box-shadow: none;
+      pointer-events: none;
+      will-change: transform;
+      animation-name: snow-fall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+
+    @keyframes snow-fall {
+      0% {
+        transform: translate3d(0, -20px, 0);
+      }
+      50% {
+        transform: translate3d(20px, 50vh, 0);
+      }
+      100% {
+        transform: translate3d(-20px, 105vh, 0);
+      }
     }
 
     @media (max-width: 480px) {
@@ -306,8 +322,6 @@
 </head>
 
 <body>
-  <canvas id="snow" aria-hidden="true"></canvas>
-
   <main>
     <section class="hero">
       <div>
@@ -350,17 +364,13 @@
     </p>
 
     <div class="buttons">
-      <button class="test-button" id="countdown-test" type="button" hidden>
-        Тест новогоднего звона 00:02:30
-      </button>
-
       <button class="test-button" id="sound-test" type="button">
-        Проверка звука
+        Проверить звук
       </button>
 
       <a
         class="radio-link"
-        href="https://translate.google.com/"
+        href="https://glowline.github.io/page/player"
         target="_blank"
         rel="noopener noreferrer"
       >Открыть BroStation</a>
@@ -379,18 +389,49 @@
     const ringFallback = $("ring-fallback");
     const testAudio = $("test-sound");
 
-    // Добавьте ?test=1 к адресу страницы, чтобы показать кнопку тестового отсчёта.
-    const showCountdownTest =
-      new URLSearchParams(window.location.search).get("test") === "1";
-
-    const countdownTestButton = $("countdown-test");
-    countdownTestButton.hidden = !showCountdownTest;
-
     let audioContext = null;
     let tickBuffer = null;
     let ringBuffer = null;
     let audioReady = false;
     let soundsRequested = false;
+
+    function createSnow() {
+      let container = $("snow-container");
+
+      if (!container) {
+        container = document.createElement("div");
+        container.id = "snow-container";
+        container.setAttribute("aria-hidden", "true");
+        document.body.appendChild(container);
+      }
+
+      container.replaceChildren();
+
+      const flakesCount = window.innerWidth < 768 ? 100 : 180;
+
+      for (let i = 0; i < flakesCount; i++) {
+        const flake = document.createElement("span");
+        flake.className = "snowflake";
+
+        const size = Math.random() * 3 + 2;
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.left = `${Math.random() * 100}vw`;
+        flake.style.opacity = String(Math.random() * 0.15 + 0.08);
+        flake.style.animationDuration = `${Math.random() * 6 + 6}s`;
+        flake.style.animationDelay = `${-Math.random() * 12}s`;
+
+        container.appendChild(flake);
+      }
+    }
+
+    createSnow();
+
+    let resizeTimer;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(createSnow, 200);
+    });
 
     function getAudioContext() {
       const AudioContextClass =
@@ -424,7 +465,6 @@
         ]);
         audioReady = true;
       } catch (error) {
-        // Используем заранее созданные <audio> элементы как запасной вариант.
         console.warn("Не удалось декодировать звук через Web Audio API:", error);
       }
     }
@@ -436,8 +476,6 @@
       }
     }
 
-    // Первое действие пользователя разблокирует звук и запускает загрузку/декодирование.
-    // Буферы оказываются готовы задолго до первых секунд отсчёта, поэтому тик без задержки.
     function armAudio() {
       unlockAudio();
       prepareSounds();
@@ -457,7 +495,6 @@
         return;
       }
 
-      // Переиспользуем один и тот же элемент, а не создаём новый на каждый тик.
       fallbackAudio.pause();
       fallbackAudio.currentTime = 0;
       fallbackAudio.play().catch(() => {});
@@ -477,18 +514,8 @@
       return audio.play().catch(() => {});
     }
 
-    // Перевод местного времени в нужной зоне в точный момент UTC.
-    // Так учитываются правила часового пояса, заданные в браузере.
     function zonedDateTimeToDate(year, month, day, hour, minute, second, timeZone) {
-      const desiredUtc = Date.UTC(
-        year,
-        month - 1,
-        day,
-        hour,
-        minute,
-        second
-      );
-
+      const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, second);
       let timestamp = desiredUtc;
 
       for (let i = 0; i < 3; i++) {
@@ -541,7 +568,6 @@
       return forms[2];
     }
 
-    // Форматтер создаётся один раз, а не 10 раз в секунду.
     const moscowClockFormatter = new Intl.DateTimeFormat("ru-RU", {
       timeZone: "Europe/Moscow",
       hour: "2-digit",
@@ -562,7 +588,6 @@
       $("minutes").textContent = time.minute;
     }
 
-    // Пишем в DOM только если значение реально изменилось.
     function setText(id, value) {
       const el = $(id);
       if (el.textContent !== value) el.textContent = value;
@@ -618,159 +643,14 @@
       }
     }
 
-    countdownTestButton.addEventListener("click", async () => {
-      await unlockAudio();
-      prepareSounds();
-
-      // Тестовый отсчёт на 2 минуты 30 секунд от текущего момента.
-      const testTarget = Date.now() + 150_000;
-      rang = false;
-      lastTickSecond = null;
-
-      // Тексты как при реальной работе таймера.
-      $("title").textContent = "До нового года осталось";
-      timer.classList.remove("clock-mode", "no-days-mode");
-
-      const originalTarget = target.getTime();
-      // Включаем временную цель только на время теста.
-      window.testCountdownTarget = testTarget;
-      window.originalCountdownTarget = originalTarget;
-
-      update();
-    });
-
     $("sound-test").addEventListener("click", async () => {
       await unlockAudio();
       playFromStart(testAudio);
     });
 
-    // Если включён тестовый отсчёт, update() использует тестовую цель.
-    const normalUpdate = update;
-    update = function () {
-      if (window.testCountdownTarget) {
-        const testTarget = window.testCountdownTarget;
-        const remainingMs = Math.max(0, testTarget - Date.now());
-        const totalSeconds = Math.ceil(remainingMs / 1000);
-
-        if (remainingMs === 0) {
-          // Финал теста выглядит ровно как настоящий: титул, звон и часы.
-          window.testCountdownTarget = null;
-          rang = true;
-          $("title").textContent = "С новым, 2027 годом!";
-          timer.classList.remove("no-days-mode");
-          timer.classList.add("clock-mode");
-          updateMoscowClock();
-          playRing();
-          return;
-        }
-
-        renderCountdown(totalSeconds);
-
-        if (
-          totalSeconds <= 60 &&
-          totalSeconds !== lastTickSecond
-        ) {
-          playTick();
-          lastTickSecond = totalSeconds;
-        }
-
-        return;
-      }
-
-      normalUpdate();
-    };
-
     prepareSounds();
     update();
     setInterval(update, 100);
-
-    // Снег.
-    const canvas = $("snow");
-    const ctx = canvas.getContext("2d");
-    let width = 0;
-    let height = 0;
-    let flakes = [];
-    let rafId = null;
-    let frame = 0;
-
-    function resizeSnow() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const count = Math.min(120, Math.floor(width / 8));
-
-      flakes = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        radius: Math.random() * 2 + .7,
-        speed: Math.random() * 1.1 + .35,
-        drift: (Math.random() - .5) * .45,
-        opacity: Math.random() * .45 + .2
-      }));
-    }
-
-    function drawSnowFrame() {
-      ctx.clearRect(0, 0, width, height);
-
-      for (const flake of flakes) {
-        ctx.beginPath();
-        ctx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
-        ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-        ctx.fill();
-
-        flake.y += flake.speed;
-        flake.x += flake.drift;
-
-        if (flake.y > height + 4) {
-          flake.y = -4;
-          flake.x = Math.random() * width;
-        }
-
-        if (flake.x < -4) flake.x = width + 4;
-        if (flake.x > width + 4) flake.x = -4;
-      }
-    }
-
-    // Около 30 fps: снегу большая частота кадров не нужна.
-    function drawSnow() {
-      if (frame++ % 2 === 0) drawSnowFrame();
-      rafId = requestAnimationFrame(drawSnow);
-    }
-
-    function startSnow() {
-      if (rafId === null) {
-        rafId = requestAnimationFrame(drawSnow);
-      }
-    }
-
-    function stopSnow() {
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-    }
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        stopSnow();
-      } else {
-        startSnow();
-      }
-    });
-
-    let resizeTimer;
-    window.addEventListener("resize", () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(resizeSnow, 150);
-    });
-
-    resizeSnow();
-    startSnow();
   </script>
 </body>
 </html>
